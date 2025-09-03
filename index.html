@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DR 영상검수</title>
+    <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.9.0/dist/pptxgen.min.js"></script>
+    <link rel="stylesheet" href="./style.css" />
+</head>
+
+<body>
+    <div class="container">
+        <!-- Header Section -->
+        <div class="header">
+            <div>
+                <label>파일명: <span id="file-name">없음</span></label>
+            </div>
+            <div>
+                <label>검수자 이름:</label>
+                <input style="line-height: 22px;" type="text" id="inspector-name" placeholder="검수자 이름 입력" maxlength="8">
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <span id="captureC">총 캡쳐: <span id="capture-count">0</span></span>
+        <div class="controls">
+            <button id="open-file">파일</button>
+            <button id="capture-frame">캡쳐</button>
+            <button id="undo-last-capture">직전 캡쳐 취소</button> <!-- 직전 캡쳐 취소 버튼 -->
+            <button id="clear-rectangles">초기화</button> <!-- 사각형 초기화 버튼 -->
+            <button id="export-ppt">PPT 내보내기</button>
+        </div>
+        <div>
+            <button class="team-buttons video" data-color="green">영상팀</button>
+            <button class="team-buttons plan" data-color="blue">설계팀</button>
+            <button class="team-buttons design" data-color="red">디자인팀</button>
+            <button class="team-buttons development" data-color="yellow">개발팀</button>
+        </div>
+
+        <!-- Video and Annotation Area -->
+        <div class="video-container">
+            <video id="video-player">
+                <source src="" type="video/mp4">
+                Your browser does not support the video tag.
+            </video>
+            <canvas id="annotation-layer"></canvas>
+        </div>
+
+        <!-- Custom Controls -->
+        <div class="custom-controls">
+            <button id="play-pause">▶</button>
+            <input id="seek-bar" type="range" min="0" max="100" step="0.1" value="0">
+            <span class="time-display">
+                <span id="current-time">00:00</span> / <span id="total-time">00:00</span>
+            </span>
+            <button class="speed" data-speed="0.5">0.5x</button>
+            <button class="speed" data-speed="1">1x</button>
+            <button class="speed" data-speed="2">2x</button>
+            <button class="speed" data-speed="3">3x</button>
+        </div>
+
+        <!-- Team Buttons -->
+
+
+        <!-- Common Modifications -->
+        <div class="common-mod">
+            <label style="width: 100px;">요청사항:</label>
+        </div>
+        <textarea id="common-mod-text" placeholder="요청하실 수정사항을 입력하세요."></textarea>
+
+        <!-- Capture Information -->
+        <div class="capture-info">
+            <div id="capture-preview"
+                style="width: 320px; height: 400px; border: 1px solid #ccc; position: absolute;top:104px;right:-342px;">
+                <span>캡쳐 프리뷰 없음</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var circle1 = 0; //영상팀 처음에 활성화
+        var circle2 = 0; //설계팀 
+        var circle3 = 0; //디자인팀 
+        var circle4 = 0; //개발팀
+        var circleloop = 0; //동그라미 개수 저장
+
+        $(document).ready(function () {
+            const videoPlayer = $('#video-player')[0];
+            const canvas = $('#annotation-layer')[0];
+            const ctx = canvas.getContext('2d');
+            const playPauseButton = $('#play-pause');
+            const seekBar = $('#seek-bar');
+            const currentTimeDisplay = $('#current-time');
+            const totalTimeDisplay = $('#total-time');
+            let isDrawing = false, startX, startY;
+            let currentColor = 'green';
+            const rectangles = []; // 사각형 저장
+
+            // Set canvas size
+            function resizeCanvas() {
+                canvas.width = 1020;
+                canvas.height = 574;
+            }
+            resizeCanvas();
+
+            // Update Time Display
+            function formatTime(seconds) {
+                const mins = Math.floor(seconds / 60);
+                const secs = Math.floor(seconds % 60);
+                return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            }
+
+            // Update total time once metadata is loaded
+            videoPlayer.addEventListener('loadedmetadata', function () {
+                totalTimeDisplay.text(formatTime(videoPlayer.duration));
+                seekBar.val(0); // 처음 위치로 초기화
+            });
+
+            // Update seek bar and current time during playback
+            videoPlayer.addEventListener('timeupdate', function () {
+                const currentTime = videoPlayer.currentTime;
+                const duration = videoPlayer.duration;
+                seekBar.val((currentTime / duration) * 100 || 0); // 현재 시간을 업데이트
+                currentTimeDisplay.text(formatTime(currentTime));
+            });
+
+            // Play/Pause Video
+            playPauseButton.on('click', function () {
+                if (videoPlayer.paused) {
+                    videoPlayer.play();
+                    playPauseButton.text('II');
+                } else {
+                    videoPlayer.pause();
+                    playPauseButton.text('▶');
+                }
+            });
+
+            // Seek video
+            seekBar.on('input', function () {
+                const value = $(this).val();
+                videoPlayer.currentTime = (value / 100) * videoPlayer.duration;
+            });
+
+            // Change playback speed
+            $('.speed').on('click', function () {
+                const speed = $(this).data('speed');
+                videoPlayer.playbackRate = speed;
+            });
+
+            // Draw annotations on canvas
+            $('#annotation-layer').on('mousedown', function (e) {
+                isDrawing = true;
+                startX = e.offsetX;
+                startY = e.offsetY;
+            });
+
+            $('#annotation-layer').on('mousemove', function (e) {
+                if (isDrawing) {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    drawAllRectangles();
+                    ctx.strokeStyle = currentColor;
+                    ctx.lineWidth = 4;
+                    ctx.strokeRect(startX, startY, e.offsetX - startX, e.offsetY - startY);
+                }
+            });
+
+            $('#annotation-layer').on('mouseup', function (e) {
+                if (isDrawing) {
+                    const rect = {
+                        x: startX,
+                        y: startY,
+                        width: e.offsetX - startX,
+                        height: e.offsetY - startY,
+                        color: currentColor,
+                    };
+                    rectangles.push(rect);
+                    isDrawing = false;
+                    drawAllRectangles();
+
+                    if (rect.height > 6) {
+                        if (currentColor == "green") {
+                            circle1 = 1; //활성화
+                        }
+                        else if (currentColor == "blue") {
+                            circle2 = 1; //활성화
+                        }
+                        else if (currentColor == "red") {
+                            circle3 = 1; //활성화
+                        }
+                        else if (currentColor == "yellow") {
+                            circle4 = 1; //활성화
+                        }
+                        console.log("서클1 : " + circle1)
+                        console.log("서클2 : " + circle2)
+                        console.log("서클3 : " + circle3)
+                        console.log("서클4 : " + circle4)
+                        circleloop = (circle1 + circle2 + circle3 + circle4)
+                    }
+                }
+            });
+
+            // Draw all saved rectangles
+            function drawAllRectangles() {
+                rectangles.forEach(rect => {
+                    ctx.strokeStyle = rect.color;
+                    ctx.lineWidth = 4;
+                    ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
+                });
+
+            }
+
+            // Change drawing color based on team button
+            $('.team-buttons').on('click', function () {
+                currentColor = $(this).data('color');
+            });
+
+            // File Upload
+            $('#open-file').on('click', function () {
+                const input = $('<input type="file" accept="video/*">');
+                input.on('change', function (e) {
+                    const file = e.target.files[0];
+                    if (file) {
+                        const url = URL.createObjectURL(file);
+                        $('#video-player').attr('src', url);
+                        $('#file-name').text(file.name);
+
+                        // Reset annotations and rectangles
+                        rectangles.length = 0;
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                        circle1 = 0; circle2 = 0; circle3 = 0; circle4 = 0; circleloop = 0;
+                    }
+                });
+                input.trigger('click');
+            });
+
+            // 캡쳐 데이터를 저장할 배열
+            var captureData = [];
+
+            $('#capture-frame').on('click', function () {
+                const inspectorName = $('#inspector-name').val().trim();
+                const requestText = $('#common-mod-text').val(); // 요청사항 입력값 가져오기
+
+                if (!inspectorName) {
+                    alert('검수자 이름을 입력해주세요.');
+                    return;
+                }
+
+                const currentTime = formatTime(videoPlayer.currentTime);
+                const totalTime = formatTime(videoPlayer.duration);
+
+                // 새로운 Canvas 생성
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = canvas.width;
+                tempCanvas.height = canvas.height;
+                const tempCtx = tempCanvas.getContext('2d');
+
+                // Video를 Temp Canvas에 그리기
+                tempCtx.drawImage(videoPlayer, 0, 0, tempCanvas.width, tempCanvas.height);
+
+                // 기존 Canvas(사각형)를 Temp Canvas에 합성
+                tempCtx.drawImage(canvas, 0, 0);
+
+                // Temp Canvas를 이미지 데이터로 변환
+                const imgData = tempCanvas.toDataURL('image/png');
+
+                // 현재 캡쳐의 circle 상태 저장
+                const circleState = {
+                    circle1: circle1,
+                    circle2: circle2,
+                    circle3: circle3,
+                    circle4: circle4,
+                };
+
+                // 캡쳐 데이터 저장
+                const data = {
+                    time: currentTime,
+                    total: totalTime,
+                    inspector: inspectorName,
+                    image: imgData, // 이미지 데이터 저장
+                    request: requestText, // 요청사항 저장
+                    circles: circleState, // 현재 캡쳐의 circle 상태 저장
+                };
+
+                captureData.push(data); // 배열에 저장
+                $('#capture-count').text(captureData.length); // 총 캡쳐 수 업데이트
+
+                // 캡쳐 프리뷰 갱신
+                updateCapturePreview(data);
+
+                alert(`캡쳐 ${captureData.length} 저장 완료!`);
+            });
+
+            // 캡쳐 프리뷰 갱신 함수
+            function updateCapturePreview(data) {
+                const previewContainer = $('#capture-preview');
+                previewContainer.empty(); // 기존 프리뷰 초기화
+
+                const previewImage = $('<img>')
+                    .attr('src', data.image)
+                    .css({
+                        width: '100%',
+                        objectFit: 'contain',
+                    });
+
+                const metadata = $('<div>')
+                    .css({
+                        textAlign: 'center',
+                        fontSize: '12px',
+                        lineHeight: '17px',
+                        marginTop: '5px',
+                    })
+                    .html(`검수자: ${data.inspector}<br>시간: ${data.time} / ${data.total}`);
+
+                const requestText = $('<div>')
+                    .css({
+                        textAlign: 'left',
+                        fontSize: '12px',
+                        marginTop: '10px',
+                        padding: '0px 10px',
+                        width: '300px',
+                        height: '176px',
+                        lineHeight: '17px',
+                        whiteSpace: 'break-spaces',
+                    })
+                    .html(`요청사항:<br>${data.request || '없음'}`); // 요청사항 표시
+
+                previewContainer.append(previewImage).append(metadata).append(requestText);
+            }
+
+            const getFormattedDate = () => {
+                const date = new Date();
+                const year = date.getFullYear();
+                const month = (date.getMonth() + 1).toString().padStart(2, '0'); // 월은 0부터 시작하므로 +1
+                const day = date.getDate().toString().padStart(2, '0');
+                return `${year}${month}${day}`;
+            };
+
+
+            // PPT 내보내기
+            $('#export-ppt').on('click', function () {
+                if (captureData.length === 0) {
+                    alert('캡쳐 데이터가 없습니다.');
+                    return;
+                }
+
+                const pptx = new PptxGenJS();
+                const slideWidth = 10; // 슬라이드 너비 (inch 단위)
+                const imageWidth = slideWidth * 0.45; // 슬라이드 너비의 45%
+                const fileName = $('#file-name').text(); // 동영상 파일명 가져오기
+                const inspectorName = $('#inspector-name').val().trim(); // 검수자 이름 가져오기
+                const date = getFormattedDate(); // 날짜 8자리 생성
+
+                // 확장자를 제외한 파일명 추출
+                const videoFileName = fileName.split('.').slice(0, -1).join('.'); 
+
+                // 최종 파일명 설정
+                const finalFileName = `${date}_${videoFileName}_${inspectorName || '검수자미입력'}.pptx`;
+
+                captureData.forEach((data, index) => {
+                    const slide = pptx.addSlide();
+
+                    // 제목 추가
+                    slide.addText(`슬라이드 ${index + 1}`, {
+                        x: 0.07,
+                        y: 0.2,
+                        w: 1.2,
+                        fontSize: 12,
+                        bold: true,
+                    });
+
+                    // 동영상 파일명 추가
+                    slide.addText(`파일명: ${fileName}`, {
+                        x: 1.4,
+                        y: 0.72,
+                        w: 3,
+                        fontSize: 9,
+                    });
+
+                    // 사각형 도형 추가
+                    slide.addShape(pptx.ShapeType.rect, {
+                        x: 0, // x 좌표
+                        y: 0.88, // y 좌표
+                        w: 5, // 너비
+                        h: 0.3, // 높이
+                        fill: { color: '8eb4e3' }, // 도형 배경색
+                    });
+                    
+                    // 사각형 안에 텍스트 추가
+                    slide.addText("수정 전", {
+                        x: 2.2, // 텍스트가 도형 중심에 위치하도록 조정
+                        y: 0.9, // 도형 중심 위치
+                        w: 0.7, // 텍스트 너비
+                        h: 0.3, // 텍스트 높이
+                        align: 'center', // 가로 정렬
+                        valign: 'middle', // 세로 정렬
+                        fontSize: 10, // 텍스트 크기
+                        bold: true, // 텍스트 굵게
+                        color: "ffffff", // 텍스트 색상
+                    });
+
+                    // 사각형 도형 추가
+                    slide.addShape(pptx.ShapeType.rect, {
+                        x: 5, // x 좌표
+                        y: 0.88, // y 좌표
+                        w: 5, // 너비
+                        h: 0.3, // 높이
+                        fill: { color: '17375e' }, // 도형 배경색
+                    });
+                    
+                    // 사각형 안에 텍스트 추가
+                    slide.addText("수정 후", {
+                        x: 7.2, // 텍스트가 도형 중심에 위치하도록 조정
+                        y: 0.9, // 도형 중심 위치
+                        w: 0.7, // 텍스트 너비
+                        h: 0.3, // 텍스트 높이
+                        align: 'center', // 가로 정렬
+                        valign: 'middle', // 세로 정렬
+                        fontSize: 10, // 텍스트 크기
+                        bold: true, // 텍스트 굵게
+                        color: "ffffff", // 텍스트 색상
+                    });
+
+                    slide.addShape(pptx.ShapeType.line, {
+                        x: 5, // 시작 x 좌표
+                        y: 0.88, // 시작 y 좌표
+                        w: 0, // 선의 길이 (너비)
+                        h: 4.754,   // 높이 (직선이므로 0)
+                        line: {
+                            color: '000000', // 선 색상 (파란색)
+                            width: 1,        // 선 두께
+                            dashType: 'dash', // 점선 타입 (dash, dashDot 등 가능)
+                        },
+                    });
+
+                    slide.addShape(pptx.ShapeType.line, {
+                        x: 0, // 시작 x 좌표
+                        y: 3.98, // 시작 y 좌표
+                        w: 10, // 선의 길이 (너비)
+                        h: 0,   // 높이 (직선이므로 0)
+                        line: {
+                            color: '000000', // 선 색상 (파란색)
+                            width: 1,        // 선 두께
+                            dashType: 'dash', // 점선 타입 (dash, dashDot 등 가능)
+                        },
+                    });
+
+                        // 슬라이드 별로 circle 상태 확인
+                        const { circle1, circle2, circle3, circle4 } = data.circles;
+                        const circleStates = [
+                            { value: circle1,tc: 'ffffff' , color: '008000', text: '영상팀' }, // 초록색
+                            { value: circle2,tc: 'ffffff' , color: '0000ff', text: '설계팀' }, // 파란색
+                            { value: circle3,tc: 'ffffff' , color: 'ff0000', text: '디자인팀' }, // 빨간색
+                            { value: circle4,tc: '000000' , color: 'ffff00', text: '개발팀' }, // 노란색
+                        ];
+
+                    let xOffset = 9.2; // 초기 x 좌표
+                    var total = 0; // 사각형이 0개인 슬라이드는 공통사항으로 분류
+                    circleStates.forEach((circle, i) => {
+                        if (circle.value == 1) {
+                            slide.addShape(pptx.ShapeType.ellipse, {
+                                x: xOffset, // x 좌표
+                                y: 0.10, // y 좌표
+                                w: 0.7, // 너비
+                                h: 0.7, // 높이
+                                fill: { color: circle.color }, // 도형 배경색
+                            });
+
+                            // 동그라미 안에 텍스트 추가
+                            slide.addText(circle.text, {
+                                x: xOffset, // 텍스트가 도형 중심에 위치하도록 조정
+                                y: 0.31, // 도형 중심 위치
+                                w: 0.7, // 텍스트 너비
+                                h: 0.3, // 텍스트 높이
+                                align: 'center', // 가로 정렬
+                                valign: 'middle', // 세로 정렬
+                                fontSize: 8, // 텍스트 크기
+                                bold: true, // 텍스트 굵게
+                                color: circle.tc, // 텍스트 색상 (흰색)
+                            });
+                            xOffset -= 0.76; // 다음 동그라미 간격 조정
+                        }
+                        else{
+                            total ++;
+                            if(total == 4){ //사각형이 아무것도 없을 시
+                                slide.addShape(pptx.ShapeType.ellipse, {
+                                        x: 9.2, // x 좌표
+                                        y: 0.10, // y 좌표
+                                        w: 0.7, // 너비
+                                        h: 0.7, // 높이
+                                        fill: { color: "5f5f5f" }, // 도형 배경색
+                                    });
+                                
+                                    // 동그라미 안에 텍스트 추가
+                                    slide.addText("공통", {
+                                        x: 9.2, // 텍스트가 도형 중심에 위치하도록 조정
+                                        y: 0.31, // 도형 중심 위치
+                                        w: 0.7, // 텍스트 너비
+                                        h: 0.3, // 텍스트 높이
+                                        align: 'center', // 가로 정렬
+                                        valign: 'middle', // 세로 정렬
+                                        fontSize: 8, // 텍스트 크기
+                                        bold: true, // 텍스트 굵게
+                                        color: "ffffff", // 텍스트 색상 (흰색)
+                                });
+                            }
+                        }
+                        if(i == 4){
+                            total = 0; //토탈 초기화
+                        }
+                    });
+
+                    
+
+
+
+                    // 메타데이터 추가
+                    slide.addText(`시간: ${data.time} / ${data.total}`, { x: 0.07, y: 0.72,w: 1.6, fontSize: 9 });
+                    slide.addText(`검수자: ${data.inspector}`, { x: 0.07, y: 0.476, w: 1.2, fontSize: 9 });
+                    slide.addText(`· `, {
+                        x: 5.12,
+                        y: 4.1,  // Y 좌표 (고정)
+                        w: 4.7,  // 텍스트 상자의 너비
+                        h: 1.4,  // 텍스트 상자의 높이 (고정 영역 크기)
+                        fontSize: 11, // 글자 크기
+                        valign: 'top', // 세로 정렬 (텍스트가 상단부터 시작)
+                        align: 'left', // 가로 정렬
+                        wrap: true,    // 텍스트 줄바꿈 허용
+                        color: 'ff0000',
+                    });
+                    slide.addText(`${data.request || '·'}`, {
+                        x: 0.12, // X 좌표
+                        y: 4.1,  // Y 좌표 (고정)
+                        w: 4.7,  // 텍스트 상자의 너비
+                        h: 1.4,  // 텍스트 상자의 높이 (고정 영역 크기)
+                        fontSize: 11, // 글자 크기
+                        valign: 'top', // 세로 정렬 (텍스트가 상단부터 시작)
+                        align: 'left', // 가로 정렬
+                        wrap: true,    // 텍스트 줄바꿈 허용
+                        color: 'ff0000',
+                    });
+
+                    // 이미지 삽입 (슬라이드의 60% 크기)
+                    slide.addImage({
+                        data: data.image,
+                        x: 0.23,
+                        y: 1.32,
+                        w: imageWidth,
+                        h: (imageWidth / canvas.width) * canvas.height,
+                    });
+                });
+
+                pptx.writeFile({ fileName: finalFileName }).then(() => {
+                    // alert(`PPT가 성공적으로 생성되었습니다! 파일명: ${finalFileName}`);
+                });
+            });
+
+
+            $('#clear-rectangles').on('click', function () {
+                rectangles.length = 0; // 모든 사각형 데이터 삭제
+                ctx.clearRect(0, 0, canvas.width, canvas.height); // 캔버스 초기화
+                // alert('모든 사각형이 초기화되었습니다.');
+                circle1 = 0; circle2 = 0; circle3 = 0; circle4 = 0; circleloop = 0;
+            });
+
+            $('#undo-last-capture').on('click', function () {
+                if (captureData.length === 0) {
+                    alert('취소할 캡쳐가 없습니다.');
+                    return;
+                }
+
+                // 마지막 데이터 삭제
+                const lastCapture = captureData.pop();
+                $('#capture-count').text(captureData.length); // 총 캡쳐 수 업데이트
+
+                if (captureData.length > 0) {
+                    // 이전 캡쳐로 프리뷰 갱신
+                    updateCapturePreview(captureData[captureData.length - 1]);
+                } else {
+                    // 프리뷰 영역 초기화
+                    $('#capture-preview').html('<span>캡쳐 프리뷰 없음</span>');
+                }
+
+                alert('직전 캡쳐가 취소되었습니다.');
+            });
+
+        });
+    </script>
+</body>
+
+</html>

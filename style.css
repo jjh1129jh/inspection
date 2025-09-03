@@ -1,0 +1,316 @@
+html{
+    background: #363636;
+    color:#fff;
+}
+body {
+    font-family: Arial, sans-serif;
+    margin: 0 auto;
+    padding: 0;
+    width: 1020px;
+    height: 900px;
+    overflow: hidden;
+    position: relative;
+    font-family: '210 Darakbang', Arial, sans-serif; /* 기본 폰트를 '210 Darakbang'으로 설정 */
+}
+
+button{
+    font-family: '210 Darakbang', Arial, sans-serif; /* 기본 폰트를 '210 Darakbang'으로 설정 */
+    background: #3c8cce;
+    color:#fff;
+    border:0px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+label{
+    color:#3c8cce;
+}
+
+@font-face {
+    font-family: '210 Darakbang';
+    src: url('./Darakbang.woff') format('woff'); /* WOFF 파일 */
+    font-weight: normal;
+    font-style: normal;
+}
+
+.container {
+    width: 1020px;
+    margin: auto;
+}
+
+.header,
+.controls,
+.annotations,
+.common-mod,
+
+.header {
+    margin-top:4px;
+    margin-bottom:4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height:30px;
+}
+
+.controls {
+    /* display: flex;
+    justify-content: space-between; */
+}
+
+.controls button {
+    position: absolute;
+}
+
+#open-file{
+    top:60px;
+    left:0px;
+    width:100px;
+    height:30px;
+}
+#capture-frame{
+    top:60px;
+    right:220px;
+    width:100px;
+    height:30px;
+}
+#undo-last-capture{
+    top:60px;
+    right:110px;
+    width:100px;
+    height:30px;
+}
+#export-ppt{
+    top:60px;
+    right:0px;
+    width:100px;
+    height:30px;
+}
+#export-ppt{
+
+}
+
+.video-container {
+    position: relative;
+    width: 1020px;
+    height: 574px;
+    border: 2px solid rgba(255, 255, 255, 0.644);
+    margin-top:40px;
+}
+
+video {
+    width: 1020px;
+    height: 574px;
+    display: block;
+}
+
+video::-webkit-media-controls {
+    display: none !important;
+    /* 기본 컨트롤바 숨기기 */
+}
+
+canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1020px;
+    height: 574px;
+}
+
+.custom-controls {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1020px;
+}
+
+.custom-controls button {
+    padding: 10px 10px;
+    font-size: 16px;
+    background: #3c8cce;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    text-align: center;
+    width: 5.6%;
+}
+.speed{
+    margin-left: 10px;
+}
+
+.custom-controls button:hover {
+    background: #1765a5;
+}
+
+.custom-controls input[type="range"] {
+    width: 54% !important;
+    margin-left:1.4%;
+    
+}
+
+#seek-bar {
+    -webkit-appearance: none; /* 기본 브라우저 스타일 제거 */
+    appearance: none;
+    height: 8px; /* 슬라이더 트랙 높이 */
+    background: #ccc; /* 슬라이더 트랙 색상 */
+    outline: none;
+    border-radius: 5px; /* 트랙에 둥근 모서리 추가 */
+}
+
+#seek-bar::-webkit-slider-runnable-track {
+    /* width: 100%; */
+    height: 8px; /* 트랙 높이 */
+    background: #4c677c; /* 트랙 색상 변경 (예: 주황색) */
+    border-radius: 5px; /* 둥근 모서리 */
+    border: none;
+    cursor: pointer;
+}
+
+#seek-bar::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px; /* 손잡이 너비 */
+    height: 16px; /* 손잡이 높이 */
+    background: #3c8cce; /* 손잡이 색상 (예: 파란색) */
+    margin-top: -4px; /* 중앙 정렬을 위한 상단 마진 */
+    border-radius: 50%; /* 손잡이를 원형으로 */
+    cursor: pointer;
+}
+
+#seek-bar::-moz-range-track {
+    /* width: 100%; */
+    height: 8px;
+    background: #3c8cce; /* 트랙 색상 변경 (모질라용) */
+    border-radius: 5px;
+    border: none;
+   cursor: pointer;
+}
+
+#seek-bar::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    background: #3c8cce; /* 손잡이 색상 (모질라용) */
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.time-display {
+    width:10%;
+    margin-left: 20px;
+    margin-right: 10px;
+    font-size: 14px;
+    color:#3c8cce;
+}
+
+
+.team-buttons {
+    padding: 10px 20px;
+    position: absolute;
+    font-size: 14px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    color: white;
+    right:1030px;
+    width:100px;
+    font-family: '210 Darakbang', Arial, sans-serif; /* 기본 폰트를 '210 Darakbang'으로 설정 */
+}
+
+.design {
+    top:104px;
+    background-color: #FF6347;
+    /* 빨강 */
+}
+
+.plan {
+    top:154px;
+    background-color: #1E90FF;
+    /* 파랑 */
+}
+
+.video {
+    top:204px;
+    background-color: #32CD32;
+    /* 초록 */
+}
+
+.development {
+    top:254px;
+    background-color: #FFD700;
+    /* 노랑 */
+}
+
+#clear-rectangles{
+    padding: 10px 5px;
+    position: absolute;
+    font-size: 14px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    color: #fff;
+    right:1030px;
+    background-color: #888;
+    top:304px;
+    width:100px;
+    font-family: '210 Darakbang', Arial, sans-serif; /* 기본 폰트를 '210 Darakbang'으로 설정 */
+}
+
+.team-buttons:hover {
+    opacity: 0.8;
+}
+
+#play-pause {
+    padding: 0;
+    width: 60px;
+    height: 44px;
+}
+
+#common-mod-text {
+    width: 100%;
+    height: 100px;
+}
+
+.capture-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-top: 20px;
+    color:#2f2f2f;
+}
+
+#capture-preview {
+    width: 320px;
+    height: 180px;
+    border: 1px solid #ccc;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    background-color: #f9f9f9;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+    padding: 5px;
+}
+
+#capture-preview img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+#capture-preview span {
+    font-size: 12px;
+    color: #666;
+    margin-top: 5px;
+    text-align: center;
+}
+
+#inspector-name{
+    width:100px;
+    height:22px;
+}
+
+#captureC{
+    position: absolute;
+    top:30px;
+    left:0;
+    color:#3c8cce;
+}
